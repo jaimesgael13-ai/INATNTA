@@ -1,0 +1,135 @@
+--// LUAX INSTANT
+--// Delta iOS compatible
+
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local lp = Players.LocalPlayer
+local char = lp.Character or lp.CharacterAdded:Wait()
+local hrp = char:WaitForChild("HumanoidRootPart")
+
+-- STATES
+local noclip = false
+local checkpointCFrame = nil
+local noclipConnection
+
+-- UI
+local gui = Instance.new("ScreenGui")
+gui.Name = "LUAX_INSTANT"
+gui.ResetOnSpawn = false
+gui.Parent = lp:WaitForChild("PlayerGui")
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 260, 0, 180)
+frame.Position = UDim2.new(0.5, -130, 0.5, -90)
+frame.BackgroundColor3 = Color3.fromRGB(120, 0, 160)
+frame.BorderSizePixel = 0
+frame.Parent = gui
+
+local corner = Instance.new("UICorner", frame)
+corner.CornerRadius = UDim.new(0, 14)
+
+-- TITLE
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 40)
+title.BackgroundTransparency = 1
+title.Text = "LUAX INSTANT"
+title.TextColor3 = Color3.fromRGB(255, 80, 80)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 22
+title.Parent = frame
+
+-- BUTTON CREATOR
+local function makeButton(text, posY)
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(1, -20, 0, 35)
+	btn.Position = UDim2.new(0, 10, 0, posY)
+	btn.BackgroundColor3 = Color3.fromRGB(180, 0, 0)
+	btn.TextColor3 = Color3.fromRGB(255,255,255)
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 14
+	btn.Text = text
+	btn.Parent = frame
+	Instance.new("UICorner", btn)
+	return btn
+end
+
+local noclipBtn = makeButton("NO CLIP : OFF", 45)
+local checkpointBtn = makeButton("SAVE CHECKPOINT", 85)
+local instantBtn = makeButton("INSTANT STEAL", 125)
+
+-- NO CLIP LOGIC
+local function setNoclip(state)
+	noclip = state
+
+	if noclip then
+		noclipConnection = RunService.Stepped:Connect(function()
+			for _, v in pairs(char:GetDescendants()) do
+				if v:IsA("BasePart") then
+					v.CanCollide = false
+				end
+			end
+		end)
+	else
+		if noclipConnection then
+			noclipConnection:Disconnect()
+			noclipConnection = nil
+		end
+		for _, v in pairs(char:GetDescendants()) do
+			if v:IsA("BasePart") then
+				v.CanCollide = true
+			end
+		end
+	end
+end
+
+noclipBtn.MouseButton1Click:Connect(function()
+	setNoclip(not noclip)
+	noclipBtn.Text = noclip and "NO CLIP : ON" or "NO CLIP : OFF"
+end)
+
+-- CHECKPOINT
+checkpointBtn.MouseButton1Click:Connect(function()
+	checkpointCFrame = hrp.CFrame
+	checkpointBtn.Text = "CHECKPOINT SAVED"
+	task.delay(1, function()
+		checkpointBtn.Text = "SAVE CHECKPOINT"
+	end)
+end)
+
+-- INSTANT STEAL (TP TO CHECKPOINT)
+instantBtn.MouseButton1Click:Connect(function()
+	if checkpointCFrame then
+		hrp.CFrame = checkpointCFrame
+	end
+end)
+
+-- DRAG (DELTA iOS / TOUCH)
+local dragging, dragStart, startPos
+
+frame.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.Touch then
+		dragging = true
+		dragStart = input.Position
+		startPos = frame.Position
+	end
+end)
+
+frame.InputChanged:Connect(function(input)
+	if dragging and input.UserInputType == Enum.UserInputType.Touch then
+		local delta = input.Position - dragStart
+		frame.Position = UDim2.new(
+			startPos.X.Scale,
+			startPos.X.Offset + delta.X,
+			startPos.Y.Scale,
+			startPos.Y.Offset + delta.Y
+		)
+	end
+end)
+
+UIS.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.Touch then
+		dragging = false
+	end
+end)
